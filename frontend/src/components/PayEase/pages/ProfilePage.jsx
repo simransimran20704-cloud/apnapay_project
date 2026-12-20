@@ -8,18 +8,19 @@ import {
   Building2,
   Settings,
   Wallet,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useWallet } from '../../../context/WalletContext';
 
 export const ProfilePage = ({ onNavigate }) => {
-  const { auth, profile } = useAuth();
+  const { auth, profile, profileError, loadProfile } = useAuth();
   const { balance, transactions } = useWallet();
 
   const displayName = profile?.name || 'ApnyPay Member';
-  const mobile = profile?.mobile || auth?.mobileNumber || '9876543210';
-  const email = profile?.email || `${mobile}@apnypay.in`;
-  const customerId = profile?.customerId || auth?.customerId || 'CUST-ACTIVE';
+  const mobile = profile?.mobile || auth?.mobileNumber || '';
+  const email = profile?.email || auth?.email || '';
+  const customerId = profile?.customerId || auth?.customerId || '—';
   const status = profile?.status || 'ACTIVE';
 
   return (
@@ -27,9 +28,25 @@ export const ProfilePage = ({ onNavigate }) => {
       <div>
         <h1 className="text-2xl font-bold text-[#343126] dark:text-[#F8F7F1]">User Profile</h1>
         <p className="text-xs text-[#82796D] dark:text-[#C8BFB3]">
-          Account details synced with Customer Service (:8082)
+          Account details synced with Customer Service
         </p>
       </div>
+
+      {profileError && (
+        <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-4 py-3 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{profileError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadProfile(auth?.mobileNumber || auth?.email || auth?.customerId, auth)}
+            className="px-3 py-1 rounded-lg bg-[#756052] text-white font-semibold hover:bg-[#A9876D] transition cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Hero Profile Card */}
       <div className="pe-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
@@ -68,7 +85,9 @@ export const ProfilePage = ({ onNavigate }) => {
             <Smartphone className="w-4 h-4 text-[#756052] dark:text-[#B1C77A]" />
             <span>Registered Mobile</span>
           </div>
-          <p className="text-sm font-mono font-bold text-[#343126] dark:text-[#F8F7F1]">+91 {mobile}</p>
+          <p className="text-sm font-mono font-bold text-[#343126] dark:text-[#F8F7F1]">
+            {mobile ? `+91 ${mobile}` : 'Not linked'}
+          </p>
         </div>
 
         <div className="pe-card p-5 space-y-1">
@@ -76,7 +95,7 @@ export const ProfilePage = ({ onNavigate }) => {
             <Mail className="w-4 h-4 text-[#A9876D]" />
             <span>Email Address</span>
           </div>
-          <p className="text-sm font-semibold text-[#343126] dark:text-[#F8F7F1] truncate">{email}</p>
+          <p className="text-sm font-semibold text-[#343126] dark:text-[#F8F7F1] truncate">{email || '—'}</p>
         </div>
 
         <div className="pe-card p-5 space-y-1">
@@ -85,7 +104,7 @@ export const ProfilePage = ({ onNavigate }) => {
             <span>UPI Handle</span>
           </div>
           <p className="text-sm font-mono font-bold text-[#343126] dark:text-[#F8F7F1]">
-            {mobile}@apnypay
+            {mobile ? `${mobile}@apnypay` : 'Link mobile to activate'}
           </p>
         </div>
 

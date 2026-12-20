@@ -61,8 +61,8 @@ export const PayEaseDashboard = ({
   });
 
   const displayName = profile?.name || 'ApnyPay Member';
-  const mobile = auth?.mobileNumber || '9876543210';
-  const upiId = `${mobile}@apnypay`;
+  const mobile = auth?.mobileNumber || profile?.mobile || '';
+  const upiId = mobile ? `${mobile}@apnypay` : (auth?.email || '');
 
   const hour = new Date().getHours();
   const greeting =
@@ -73,7 +73,7 @@ export const PayEaseDashboard = ({
     const checkHealth = async () => {
       const results = await Promise.allSettled([
         authApi.checkHealth(),
-        transactionApi.getBalance(mobile),
+        transactionApi.checkHealth(),
       ]);
       if (!active) return;
       setServiceHealth({
@@ -85,7 +85,7 @@ export const PayEaseDashboard = ({
     return () => {
       active = false;
     };
-  }, [mobile]);
+  }, []);
 
   const stats = useMemo(() => computeTransactionStats(transactions), [transactions]);
   const recentTxns = (transactions || []).slice(0, 5);

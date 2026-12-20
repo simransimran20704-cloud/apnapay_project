@@ -1,6 +1,13 @@
 import { createApiClient } from './client';
 
 export const transactionApi = {
+  // Check health
+  async checkHealth() {
+    const client = createApiClient();
+    const res = await client.get('/transaction/test');
+    return res.data;
+  },
+
   // Get Wallet Balance
   async getBalance(customerId) {
     const client = createApiClient();

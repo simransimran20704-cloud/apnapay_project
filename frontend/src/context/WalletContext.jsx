@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { transactionApi } from '../api/transaction';
+import { extractApiErrorMessage } from '../api/client';
 import { useAuth } from './AuthContext';
 import { announceTransactionAudio } from '../utils/audio';
 
@@ -16,10 +17,10 @@ export const WalletProvider = ({ children }) => {
   const knownTxnIdsRef = useRef(new Set());
   const historyInitializedRef = useRef(false);
 
-  const customerId = auth?.mobileNumber || auth?.email || auth?.customerId || '1';
+  const customerId = auth?.mobileNumber || auth?.email || auth?.customerId || '';
 
   const refreshBalance = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !customerId) return;
     try {
       const res = await transactionApi.getBalance(customerId);
       if (res?.data) {
@@ -28,13 +29,14 @@ export const WalletProvider = ({ children }) => {
         setError(null);
       }
     } catch (err) {
-      console.warn('Could not fetch balance:', err.message);
-      setError(err.response?.data?.message || err.message || 'Unable to connect to Transaction Service');
+      const msg = extractApiErrorMessage(err, 'Unable to connect to Transaction Service');
+      console.warn('Could not fetch balance:', msg);
+      setError(msg);
     }
   }, [isAuthenticated, customerId]);
 
   const refreshHistory = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !customerId) return;
     try {
       const res = await transactionApi.getHistory(customerId);
       if (res?.data?.transactions) {
@@ -65,8 +67,9 @@ export const WalletProvider = ({ children }) => {
         setError(null);
       }
     } catch (err) {
-      console.warn('Could not fetch history:', err.message);
-      setError((prev) => prev || err.response?.data?.message || err.message || 'Unable to fetch transaction history');
+      const msg = extractApiErrorMessage(err, 'Unable to fetch transaction history');
+      console.warn('Could not fetch history:', msg);
+      setError((prev) => prev || msg);
     }
   }, [isAuthenticated, customerId]);
 

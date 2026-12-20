@@ -35,8 +35,8 @@ export const WalletPage = ({ onNavigate, onSuccessReceipt }) => {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const mobile = auth?.mobileNumber || '9876543210';
-  const upiId = `${mobile}@apnypay`;
+  const mobile = auth?.mobileNumber || profile?.mobile || '';
+  const upiId = mobile ? `${mobile}@apnypay` : (auth?.email || '');
 
   const quickAmounts = [500, 1000, 2000, 5000];
   const sources = [
@@ -99,7 +99,7 @@ export const WalletPage = ({ onNavigate, onSuccessReceipt }) => {
             My Wallet &amp; Add Money
           </h1>
           <p className="text-xs text-[#82796D] dark:text-[#C8BFB3]">
-            Live balance synchronized with Transaction Service (:8083)
+            Live balance synchronized with Transaction Service
           </p>
         </div>
         <button

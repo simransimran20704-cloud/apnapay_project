@@ -23,6 +23,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useApp } from '../../../context/AppContext';
 import { authApi } from '../../../api/auth';
 import { customerApi } from '../../../api/customer';
+import { extractApiErrorMessage } from '../../../api/client';
 import {
   sanitizeMobile,
   sanitizeOtp,
@@ -34,15 +35,8 @@ import {
   validateMpin,
 } from '../../../utils/validation';
 
-const extractAuthErrorMessage = (apiErr, fallback) => {
-  const serverMessage = apiErr?.response?.data?.message;
-  if (serverMessage) return serverMessage;
-  const status = apiErr?.response?.status;
-  if (status === 502 || status === 503 || status === 504 || !apiErr?.response) {
-    return 'Authentication server is currently unreachable. Please check that the backend service is running and reachable, then try again.';
-  }
-  return apiErr?.message || fallback;
-};
+const extractAuthErrorMessage = (apiErr, fallback) =>
+  extractApiErrorMessage(apiErr, fallback);
 
 export const AuthPage = () => {
   const { loginUser, loginWithEmailOtp, loginWithGoogle } = useAuth();
@@ -210,7 +204,7 @@ export const AuthPage = () => {
         {
           email: normalizedEmail,
           purpose: 'LOGIN',
-          providerMode: res?.data?.providerMode || 'MOCK_DEV',
+          providerMode: res?.data?.providerMode || '',
         },
         res?.data?.cooldownSeconds || 60
       );
@@ -544,7 +538,7 @@ export const AuthPage = () => {
           mobileNumber: mobile,
           fullName: name.trim(),
           purpose: 'SIGNUP',
-          providerMode: otpRes?.data?.providerMode || 'MOCK_DEV',
+          providerMode: otpRes?.data?.providerMode || '',
         },
         otpRes?.data?.cooldownSeconds || 60
       );
@@ -630,8 +624,10 @@ export const AuthPage = () => {
           mobile,
           email: email.trim().toLowerCase(),
         });
-      } catch {
-        // Safe to ignore if profile was already synced or registered concurrently
+      } catch (regErr) {
+        if (regErr?.response?.status !== 409) {
+          throw regErr;
+        }
       }
       setOtpSetupToken(null);
       clearOtpSession('#/signup');
@@ -662,7 +658,7 @@ export const AuthPage = () => {
         {
           email: normalizedEmail,
           purpose: 'RESET_MPIN',
-          providerMode: res?.data?.providerMode || 'MOCK_DEV',
+          providerMode: res?.data?.providerMode || '',
         },
         res?.data?.cooldownSeconds || 60
       );

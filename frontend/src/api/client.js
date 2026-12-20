@@ -47,7 +47,7 @@ export const getAuthData = () => {
     }
     return parsed;
   } catch (e) {
-    console.error('Failed to parse auth data', e);
+    console.error('Failed to parse stored auth data');
     localStorage.removeItem(STORAGE_KEY_AUTH);
     localStorage.removeItem(LEGACY_KEY_AUTH);
     return null;
@@ -92,6 +92,28 @@ async function performRefreshToken() {
   return nextAuth;
 }
 
+export const extractApiErrorMessage = (err, fallback = 'Something went wrong. Please try again.') => {
+  const serverMessage = err?.response?.data?.message;
+  if (serverMessage) return serverMessage;
+  if (err?.code === 'ECONNABORTED') {
+    return 'Request timed out. Please check your connection and try again.';
+  }
+  const status = err?.response?.status;
+  if (!err?.response) {
+    return 'Unable to reach ApnyPay servers. Please check your internet connection and try again.';
+  }
+  if (status === 401) {
+    return 'Your session has expired. Please sign in again.';
+  }
+  if (status === 429) {
+    return 'Too many requests. Please wait a moment and try again.';
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return 'ApnyPay service is temporarily unavailable. Please try again in a moment.';
+  }
+  return err?.message || fallback;
+};
+
 // Create Axios client using VITE_API_BASE_URL (or relative URLs for local Vite proxy when unset)
 export const createApiClient = () => {
   const client = axios.create({
@@ -99,7 +121,7 @@ export const createApiClient = () => {
     headers: {
       'Content-Type': 'application/json',
     },
-    timeout: 10000,
+    timeout: 20000,
   });
 
   client.interceptors.request.use((reqConfig) => {
@@ -153,7 +175,7 @@ export const createApiClient = () => {
             saveAuthData(null);
             window.dispatchEvent(new Event('payease:unauthorized'));
           }
-        } else {
+        } else if (current?.token) {
           saveAuthData(null);
           window.dispatchEvent(new Event('payease:unauthorized'));
         }

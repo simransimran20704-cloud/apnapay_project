@@ -1,13 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../api/auth';
 import { customerApi } from '../api/customer';
-import { getAuthData, saveAuthData } from '../api/client';
+import { getAuthData, saveAuthData, extractApiErrorMessage } from '../api/client';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [auth, setAuth] = useState(() => getAuthData());
   const [profile, setProfile] = useState(null);
+  const [profileError, setProfileError] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (mobileOrId, fallbackHint = null) => {
@@ -21,24 +22,23 @@ export const AuthProvider = ({ children }) => {
         if (!data.email) {
           data.email =
             fallbackHint?.email ||
-            (mobileOrId && String(mobileOrId).includes('@')
-              ? mobileOrId
-              : `${mobileOrId || 'member'}@apnypay.in`);
+            (mobileOrId && String(mobileOrId).includes('@') ? mobileOrId : '');
         }
         setProfile(data);
+        setProfileError(null);
       }
     } catch (err) {
-      console.warn('Profile load note:', err.message);
+      const msg = extractApiErrorMessage(err, 'Unable to load customer profile.');
+      console.warn('Profile load note:', msg);
+      setProfileError(msg);
       setProfile((prev) =>
         prev || {
           name: fallbackHint?.fullName || 'ApnyPay Member',
-          mobile: mobileOrId,
+          mobile: mobileOrId && !String(mobileOrId).includes('@') ? mobileOrId : '',
           email:
             fallbackHint?.email ||
-            (mobileOrId && String(mobileOrId).includes('@')
-              ? mobileOrId
-              : `${mobileOrId || 'member'}@apnypay.in`),
-          customerId: 'CUST-' + (mobileOrId ? mobileOrId.slice(-6) : '882190'),
+            (mobileOrId && String(mobileOrId).includes('@') ? mobileOrId : ''),
+          customerId: '',
           status: 'ACTIVE',
         }
       );
@@ -56,6 +56,7 @@ export const AuthProvider = ({ children }) => {
     saveAuthData(null);
     setAuth(null);
     setProfile(null);
+    setProfileError(null);
     if (typeof window !== 'undefined') {
       window.location.hash = '#/login';
     }
@@ -66,6 +67,7 @@ export const AuthProvider = ({ children }) => {
       loadProfile(auth.mobileNumber || auth.email || auth.customerId, auth);
     } else {
       setProfile(null);
+      setProfileError(null);
     }
     setLoading(false);
   }, [auth, loadProfile]);
@@ -75,6 +77,7 @@ export const AuthProvider = ({ children }) => {
       saveAuthData(null);
       setAuth(null);
       setProfile(null);
+      setProfileError(null);
       if (typeof window !== 'undefined') {
         window.location.hash = '#/login';
       }
@@ -176,6 +179,7 @@ export const AuthProvider = ({ children }) => {
       value={{
         auth,
         profile,
+        profileError,
         isAuthenticated: !!auth?.token,
         loading,
         loginUser,
