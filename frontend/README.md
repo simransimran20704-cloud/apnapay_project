@@ -1,6 +1,6 @@
-# 💳 PayEase - Modern Digital Wallet & Payment Platform Frontend
+# 💳 ApnyPay - Modern Digital Wallet & Payment Platform Frontend
 
-A high-performance, modern FinTech web application designed for the **PayEase** Spring Boot microservices backend. Built with **React 19**, **Vite**, **Tailwind CSS v4**, and **Lucide Icons**.
+A high-performance, modern FinTech web application designed for the **ApnyPay** Spring Boot microservices backend. Built with **React 19**, **Vite**, **Tailwind CSS v4**, and **Lucide Icons**.
 
 ---
 
@@ -68,7 +68,7 @@ The frontend is configured to communicate with the Spring Boot microservices:
 - Instant wallet balance refresh upon successful top-up.
 
 ### 5. 📱 Dynamic Receive QR Code
-- Generates high-resolution vector QR code containing customer details and UPI ID (`<mobile>@payease`).
+- Generates high-resolution vector QR code containing customer details and UPI ID (`<mobile>@apnypay`).
 - 1-click button to copy UPI payment identifier to clipboard.
 
 ### 6. 📜 Passbook & Ledger

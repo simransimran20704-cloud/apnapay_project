@@ -99,10 +99,10 @@ export const PaytmHeader = ({
           ) : (
             <div className="flex items-center gap-2">
               <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-xs shadow-md shadow-indigo-600/20">
-                PE
+                AP
               </div>
               <span className="font-extrabold text-base tracking-tight text-slate-900 hidden sm:inline">
-                PayEase
+                ApnyPay
               </span>
             </div>
           )}

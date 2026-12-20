@@ -10,6 +10,9 @@ public class TransactionResponse {
     private String with;
     private String remarks;
     private String status;
+    private String channel;
+    private int riskScore;
+    private boolean refunded;
     private LocalDateTime timestamp;
 
     // Getters and Setters
@@ -30,6 +33,15 @@ public class TransactionResponse {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getChannel() { return channel; }
+    public void setChannel(String channel) { this.channel = channel; }
+
+    public int getRiskScore() { return riskScore; }
+    public void setRiskScore(int riskScore) { this.riskScore = riskScore; }
+
+    public boolean isRefunded() { return refunded; }
+    public void setRefunded(boolean refunded) { this.refunded = refunded; }
 
     public LocalDateTime getTimestamp() { return timestamp; }
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }

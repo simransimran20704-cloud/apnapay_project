@@ -2,6 +2,8 @@ package com.payease.auth_service.dto;
 
 public class SetMpinRequest {
     private String mobileNumber;
+    private String email;
+    private String fullName;
     private String mpin;
     private String confirmMpin;
 
@@ -11,6 +13,22 @@ public class SetMpinRequest {
 
     public void setMobileNumber(String mobileNumber) {
         this.mobileNumber = mobileNumber;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
     }
 
     public String getMpin() {

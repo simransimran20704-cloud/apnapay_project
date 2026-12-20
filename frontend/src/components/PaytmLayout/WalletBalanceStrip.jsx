@@ -22,7 +22,7 @@ export const WalletBalanceStrip = ({ onOpenTopUp, onOpenPassbook, onOpenQr }) =>
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const mobile = auth?.mobileNumber || '9876543210';
-  const upiId = `${mobile}@payease`;
+  const upiId = `${mobile}@apnypay`;
 
   const handleCopyUpi = () => {
     navigator.clipboard.writeText(upiId);
@@ -54,7 +54,7 @@ export const WalletBalanceStrip = ({ onOpenTopUp, onOpenPassbook, onOpenQr }) =>
 
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-300">PayEase Digital Wallet</span>
+              <span className="text-xs font-semibold text-slate-300">ApnyPay Digital Wallet</span>
               <button
                 onClick={() => setShowBalance(!showBalance)}
                 className="text-slate-400 hover:text-white transition cursor-pointer"

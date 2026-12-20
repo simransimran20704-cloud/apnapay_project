@@ -20,6 +20,10 @@ public class Mpin {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    private int failedAttempts = 0;
+
+    private LocalDateTime lockedUntil;
+
     public Mpin() {
         this.createdAt = LocalDateTime.now();
     }
@@ -50,5 +54,21 @@ public class Mpin {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public int getFailedAttempts() {
+        return failedAttempts;
+    }
+
+    public void setFailedAttempts(int failedAttempts) {
+        this.failedAttempts = failedAttempts;
+    }
+
+    public LocalDateTime getLockedUntil() {
+        return lockedUntil;
+    }
+
+    public void setLockedUntil(LocalDateTime lockedUntil) {
+        this.lockedUntil = lockedUntil;
     }
 }

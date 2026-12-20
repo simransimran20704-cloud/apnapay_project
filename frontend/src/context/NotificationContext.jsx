@@ -14,8 +14,8 @@ export const NotificationProvider = ({ children }) => {
     return [
       {
         id: 'notif-1',
-        title: 'Welcome to ApnaPay!',
-        desc: 'Your digital wallet account is now active. Complete KYC to raise limits.',
+        title: 'Welcome to ApnyPay!',
+        desc: 'Your digital wallet account is active. Manage transfers, bills, and security seamlessly.',
         type: 'INFO',
         read: false,
         timestamp: new Date(Date.now() - 3600 * 1000).toISOString(),

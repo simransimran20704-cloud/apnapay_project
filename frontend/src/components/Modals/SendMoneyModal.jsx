@@ -81,7 +81,7 @@ export const SendMoneyModal = ({ isOpen, onClose, onSuccessReceipt, initialMobil
       const res = await sendMoney({
         toMobile,
         amount: parseFloat(amount),
-        remarks: remarks.trim() || 'PayEase Transfer',
+        remarks: remarks.trim() || 'ApnyPay Transfer',
       });
 
       // Reset and trigger receipt modal
@@ -93,7 +93,7 @@ export const SendMoneyModal = ({ isOpen, onClose, onSuccessReceipt, initialMobil
           type: 'DEBIT',
           amount: parseFloat(amount),
           with: toMobile,
-          remarks: remarks.trim() || 'PayEase Transfer',
+          remarks: remarks.trim() || 'ApnyPay Transfer',
           status: 'SUCCESS',
           timestamp: new Date().toISOString(),
         });

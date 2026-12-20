@@ -16,7 +16,7 @@ export const CashbackBanner = ({ onOpenScratchCard, onOpenVault }) => {
             </div>
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
-                PayEase Cashback Club
+                ApnyPay Cashback Club
               </span>
               <h4 className="text-sm font-bold text-white mt-0.5">Assured Scratch Cards Waiting</h4>
               <p className="text-[11px] text-slate-300">Tap to scratch & win up to ₹75 cashback</p>

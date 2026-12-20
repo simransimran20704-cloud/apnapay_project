@@ -1,39 +1,64 @@
 import axios from 'axios';
 
-const STORAGE_KEY_AUTH = 'apnapay_auth_data';
+const STORAGE_KEY_AUTH = 'payease_auth_data';
+const LEGACY_KEY_AUTH = 'apnapay_auth_data';
+
+// Empty in local dev (uses Vite proxy). Set VITE_API_BASE_URL to the hosted API Gateway URL for shared/cloud testing.
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+let refreshPromise = null;
+
+function isJwtExpired(token) {
+  if (!token || typeof token !== 'string') return true;
+  const parts = token.split('.');
+  if (parts.length !== 3) return true;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64));
+    if (payload.exp && Date.now() >= payload.exp * 1000) {
+      return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
 
 export const getAuthData = () => {
-  if (typeof window !== 'undefined' && localStorage.getItem('apnapay_logged_out') === 'true') {
+  if (typeof window === 'undefined') return null;
+
+  const saved =
+    localStorage.getItem(STORAGE_KEY_AUTH) || localStorage.getItem(LEGACY_KEY_AUTH);
+
+  if (!saved) return null;
+
+  try {
+    const parsed = JSON.parse(saved);
+    if (!parsed?.token) {
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+      localStorage.removeItem(LEGACY_KEY_AUTH);
+      return null;
+    }
+    // Keep entry if a refreshToken exists so interceptor can rotate transparently on 401
+    if (isJwtExpired(parsed.token) && !parsed?.refreshToken) {
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+      localStorage.removeItem(LEGACY_KEY_AUTH);
+      return null;
+    }
+    return parsed;
+  } catch (e) {
+    console.error('Failed to parse auth data', e);
+    localStorage.removeItem(STORAGE_KEY_AUTH);
+    localStorage.removeItem(LEGACY_KEY_AUTH);
     return null;
   }
-  const saved =
-    typeof window !== 'undefined'
-      ? localStorage.getItem(STORAGE_KEY_AUTH) || localStorage.getItem('payease_auth_data')
-      : null;
-
-  if (saved) {
-    try {
-      const parsed = JSON.parse(saved);
-      if (parsed) return parsed;
-    } catch (e) {
-      console.error('Failed to parse auth data', e);
-    }
-  }
-
-  // Default to active customer for instant live backend link
-  return {
-    token: 'live_auth_token_default',
-    mobileNumber: '9876543210',
-    customerId: 'CUST-543210',
-    tokenType: 'Bearer',
-  };
 };
 
 export const saveAuthData = (data) => {
   if (typeof window === 'undefined') return;
   if (!data) {
     localStorage.removeItem(STORAGE_KEY_AUTH);
-    localStorage.removeItem('payease_auth_data');
+    localStorage.removeItem(LEGACY_KEY_AUTH);
     localStorage.setItem('apnapay_logged_out', 'true');
   } else {
     localStorage.removeItem('apnapay_logged_out');
@@ -41,10 +66,36 @@ export const saveAuthData = (data) => {
   }
 };
 
-// Create Axios client using relative URLs so Vite proxy automatically handles CORS & forwarding to backend
+async function performRefreshToken() {
+  const current = getAuthData();
+  if (!current?.refreshToken) {
+    throw new Error('No refresh token available');
+  }
+  const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+    refreshToken: current.refreshToken,
+  });
+  const rotated = res?.data?.data;
+  if (res?.data?.status !== 'SUCCESS' || !rotated?.token) {
+    throw new Error('Session refresh failed');
+  }
+  const nextAuth = {
+    ...current,
+    token: rotated.token,
+    refreshToken: rotated.refreshToken || current.refreshToken,
+    sessionId: rotated.sessionId || current.sessionId,
+    mobileNumber: rotated.mobileNumber || current.mobileNumber,
+    email: rotated.email || current.email,
+    role: rotated.role || current.role,
+    tokenType: rotated.tokenType || 'Bearer',
+  };
+  saveAuthData(nextAuth);
+  return nextAuth;
+}
+
+// Create Axios client using VITE_API_BASE_URL (or relative URLs for local Vite proxy when unset)
 export const createApiClient = () => {
   const client = axios.create({
-    baseURL: '', // Relative URLs route through Vite proxy to http://localhost:8080 / microservices
+    baseURL: API_BASE_URL,
     headers: {
       'Content-Type': 'application/json',
     },
@@ -52,16 +103,64 @@ export const createApiClient = () => {
   });
 
   client.interceptors.request.use((reqConfig) => {
-    const authData = getAuthData();
-    if (authData?.token) {
-      reqConfig.headers['Authorization'] = `Bearer ${authData.token}`;
+    // Allow explicit per-request Authorization (e.g. MPIN_SETUP token) without overwriting
+    if (!reqConfig.headers['Authorization']) {
+      const authData = getAuthData();
+      if (authData?.token) {
+        reqConfig.headers['Authorization'] = `Bearer ${authData.token}`;
+      }
     }
-    // Set X-Customer-Id header (using mobile number or customerId)
-    if (authData?.mobileNumber || authData?.customerId) {
-      reqConfig.headers['X-Customer-Id'] = authData.mobileNumber || authData.customerId;
+    const authData = getAuthData();
+    if (!reqConfig.headers['X-Customer-Id'] && (authData?.mobileNumber || authData?.email || authData?.customerId)) {
+      reqConfig.headers['X-Customer-Id'] = authData.mobileNumber || authData.email || authData.customerId;
     }
     return reqConfig;
   });
+
+  client.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const originalReq = error.config || {};
+      const url = String(originalReq.url || '');
+      const isAuthEndpoint =
+        url.includes('/auth/login') ||
+        url.includes('/auth/refresh') ||
+        url.includes('/auth/otp/verify') ||
+        url.includes('/auth/logout');
+
+      if (
+        error.response?.status === 401 &&
+        !originalReq._retry &&
+        !isAuthEndpoint &&
+        typeof window !== 'undefined'
+      ) {
+        const current = getAuthData();
+        if (current?.refreshToken) {
+          originalReq._retry = true;
+          try {
+            if (!refreshPromise) {
+              refreshPromise = performRefreshToken().finally(() => {
+                refreshPromise = null;
+              });
+            }
+            const nextAuth = await refreshPromise;
+            originalReq.headers = {
+              ...(originalReq.headers || {}),
+              Authorization: `Bearer ${nextAuth.token}`,
+            };
+            return client(originalReq);
+          } catch {
+            saveAuthData(null);
+            window.dispatchEvent(new Event('payease:unauthorized'));
+          }
+        } else {
+          saveAuthData(null);
+          window.dispatchEvent(new Event('payease:unauthorized'));
+        }
+      }
+      return Promise.reject(error);
+    }
+  );
 
   return client;
 };

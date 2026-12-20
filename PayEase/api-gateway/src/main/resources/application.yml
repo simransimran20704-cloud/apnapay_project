@@ -1,31 +1,56 @@
 spring:
   application:
     name: api-gateway
+  config:
+    import: optional:file:.env[.properties],optional:file:api-gateway/.env[.properties],optional:classpath:application-local.properties
 
   cloud:
     gateway:
-      globalcors:
-        cors-configurations:
-          '[/**]':
-            allowedOrigins: "*"
-            allowedMethods: "*"
-            allowedHeaders: "*"
-      routes:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - Authorization
+                  - Content-Type
+                  - X-Idempotency-Key
+                  - X-Customer-Id
+                allowCredentials: true
+                maxAge: 3600
+          routes:
+            - id: auth-service
+              uri: ${AUTH_SERVICE_URL:http://127.0.0.1:8081}
+              predicates:
+                - Path=/auth/**
 
-        - id: auth-service
-          uri: http://127.0.0.1:8081
-          predicates:
-            - Path=/auth/**
+            - id: customer-service
+              uri: ${CUSTOMER_SERVICE_URL:http://127.0.0.1:8082}
+              predicates:
+                - Path=/customer/**
 
-        - id: customer-service
-          uri: http://127.0.0.1:8082
-          predicates:
-            - Path=/customer/**
-
-        - id: transaction-service
-          uri: http://127.0.0.1:8083
-          predicates:
-            - Path=/transaction/**
+            - id: transaction-service
+              uri: ${TRANSACTION_SERVICE_URL:http://127.0.0.1:8083}
+              predicates:
+                - Path=/transaction/**
 
 server:
-  port: 8080
+  port: ${PORT:8080}
+
+jwt:
+  secret: ${JWT_SECRET:}
+
+gateway:
+  rate-limit:
+    auth-per-minute: ${GATEWAY_AUTH_RPM:30}
+    txn-per-minute: ${GATEWAY_TXN_RPM:40}
+    general-per-minute: ${GATEWAY_GENERAL_RPM:180}
+    trust-proxy: ${GATEWAY_TRUST_PROXY:false}

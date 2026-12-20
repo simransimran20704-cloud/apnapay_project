@@ -20,6 +20,9 @@ export const AppProvider = ({ children }) => {
   });
 
   const [incognitoMode, setIncognitoMode] = useState(false);
+  const [voiceSoundboxEnabled, setVoiceSoundboxState] = useState(() => {
+    return localStorage.getItem('apnapay_soundbox') !== 'false';
+  });
   const [offlineDrafts, setOfflineDrafts] = useState(() => {
     try {
       const saved = localStorage.getItem('apnapay_offline_drafts');
@@ -51,6 +54,10 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     localStorage.setItem('apnapay_demo', String(isDemoMode));
   }, [isDemoMode]);
+
+  useEffect(() => {
+    localStorage.setItem('apnapay_soundbox', String(voiceSoundboxEnabled));
+  }, [voiceSoundboxEnabled]);
 
   useEffect(() => {
     localStorage.setItem('apnapay_offline_drafts', JSON.stringify(offlineDrafts));
@@ -93,6 +100,9 @@ export const AppProvider = ({ children }) => {
         incognitoMode,
         setIncognitoMode,
         toggleIncognito: () => setIncognitoMode((p) => !p),
+        voiceSoundboxEnabled,
+        setVoiceSoundboxEnabled: setVoiceSoundboxState,
+        toggleVoiceSoundbox: () => setVoiceSoundboxState((p) => !p),
         offlineDrafts,
         addOfflineDraft,
         removeOfflineDraft,

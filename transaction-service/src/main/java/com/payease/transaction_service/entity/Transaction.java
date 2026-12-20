@@ -1,5 +1,6 @@
 package com.payease.transaction_service.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -13,21 +14,36 @@ public class Transaction {
     @Id
     private String id;
 
+    @Column(nullable = false)
     private String senderId;
 
     private String receiverId;
 
+    @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal amount;
 
-    private String type; // CREDIT or DEBIT
+    @Column(nullable = false)
+    private String type; // CREDIT | DEBIT
 
-    private String status; // SUCCESS, FAILED, PENDING
+    @Column(nullable = false)
+    private String status; // SUCCESS | FAILED | PENDING | REFUNDED
+
+    private String channel; // P2P | DEMO_TOPUP | BILL_SIM | BANK_SIM | REFUND
+
+    private BigDecimal balanceAfter;
+
+    private int riskScore;
+
+    private String riskFlags;
+
+    private String parentTransactionId;
+
+    private boolean refunded = false;
 
     private String remarks;
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    // Getters and Setters
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
@@ -45,6 +61,24 @@ public class Transaction {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getChannel() { return channel; }
+    public void setChannel(String channel) { this.channel = channel; }
+
+    public BigDecimal getBalanceAfter() { return balanceAfter; }
+    public void setBalanceAfter(BigDecimal balanceAfter) { this.balanceAfter = balanceAfter; }
+
+    public int getRiskScore() { return riskScore; }
+    public void setRiskScore(int riskScore) { this.riskScore = riskScore; }
+
+    public String getRiskFlags() { return riskFlags; }
+    public void setRiskFlags(String riskFlags) { this.riskFlags = riskFlags; }
+
+    public String getParentTransactionId() { return parentTransactionId; }
+    public void setParentTransactionId(String parentTransactionId) { this.parentTransactionId = parentTransactionId; }
+
+    public boolean isRefunded() { return refunded; }
+    public void setRefunded(boolean refunded) { this.refunded = refunded; }
 
     public String getRemarks() { return remarks; }
     public void setRemarks(String remarks) { this.remarks = remarks; }

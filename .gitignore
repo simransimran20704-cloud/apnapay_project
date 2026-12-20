@@ -13,6 +13,22 @@ pom.xml.versionsBackup
 **/dist/
 **/.vite/
 frontend/.env.local
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+**/.env.local
+**/application-local.properties
+
+# Keystores, Certificates & Archives
+*.jks
+*.keystore
+*.p12
+*.key
+*.pem
+*.zip
 
 # IDE & Editor Configurations
 .idea/
@@ -31,6 +47,8 @@ Desktop.ini
 .DS_Store
 
 # Log Files
+logs/
+**/logs/
 *.log
 npm-debug.log*
 yarn-debug.log*

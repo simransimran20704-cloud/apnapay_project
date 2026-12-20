@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { transactionApi } from '../api/transaction';
 import { useAuth } from './AuthContext';
+import { announceTransactionAudio } from '../utils/audio';
 
 const WalletContext = createContext(null);
 
@@ -12,7 +13,10 @@ export const WalletProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const customerId = auth?.mobileNumber || auth?.customerId || '1';
+  const knownTxnIdsRef = useRef(new Set());
+  const historyInitializedRef = useRef(false);
+
+  const customerId = auth?.mobileNumber || auth?.email || auth?.customerId || '1';
 
   const refreshBalance = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -21,9 +25,11 @@ export const WalletProvider = ({ children }) => {
       if (res?.data) {
         setBalance(Number(res.data.balance || 0));
         setCurrency(res.data.currency || 'INR');
+        setError(null);
       }
     } catch (err) {
       console.warn('Could not fetch balance:', err.message);
+      setError(err.response?.data?.message || err.message || 'Unable to connect to Transaction Service');
     }
   }, [isAuthenticated, customerId]);
 
@@ -32,10 +38,35 @@ export const WalletProvider = ({ children }) => {
     try {
       const res = await transactionApi.getHistory(customerId);
       if (res?.data?.transactions) {
-        setTransactions(res.data.transactions);
+        const list = res.data.transactions;
+        if (!historyInitializedRef.current) {
+          list.forEach((t) => {
+            if (t?.transactionId) knownTxnIdsRef.current.add(t.transactionId);
+          });
+          historyInitializedRef.current = true;
+        } else {
+          const unseen = list.find(
+            (t) =>
+              t?.transactionId &&
+              !knownTxnIdsRef.current.has(t.transactionId) &&
+              t?.status === 'SUCCESS'
+          );
+          list.forEach((t) => {
+            if (t?.transactionId) knownTxnIdsRef.current.add(t.transactionId);
+          });
+          if (unseen) {
+            announceTransactionAudio({
+              type: unseen.type || 'CREDIT',
+              amount: unseen.amount,
+            });
+          }
+        }
+        setTransactions(list);
+        setError(null);
       }
     } catch (err) {
       console.warn('Could not fetch history:', err.message);
+      setError((prev) => prev || err.response?.data?.message || err.message || 'Unable to fetch transaction history');
     }
   }, [isAuthenticated, customerId]);
 
@@ -46,29 +77,41 @@ export const WalletProvider = ({ children }) => {
   }, [refreshBalance, refreshHistory]);
 
   useEffect(() => {
+    knownTxnIdsRef.current = new Set();
+    historyInitializedRef.current = false;
     if (isAuthenticated) {
       refreshAll();
     } else {
       setBalance(0);
       setTransactions([]);
     }
-  }, [isAuthenticated, refreshAll]);
+  }, [isAuthenticated, customerId, refreshAll]);
 
-  const sendMoney = async ({ toMobile, amount, remarks }) => {
+  const sendMoney = async ({ toMobile, amount, remarks, idempotencyKey, mpin, transferType }) => {
     const res = await transactionApi.sendMoney(customerId, {
       toMobile,
       amount,
       remarks,
+      idempotencyKey,
+      mpin,
+      transferType,
     });
+    const txnId = res?.data?.transactionId;
+    if (txnId) knownTxnIdsRef.current.add(txnId);
+    announceTransactionAudio({ type: 'DEBIT', amount });
     await refreshAll();
     return res;
   };
 
-  const topUpWallet = async ({ amount, source }) => {
+  const topUpWallet = async ({ amount, source, idempotencyKey }) => {
     const res = await transactionApi.topUp(customerId, {
       amount,
       source,
+      idempotencyKey,
     });
+    const txnId = res?.data?.transactionId;
+    if (txnId) knownTxnIdsRef.current.add(txnId);
+    announceTransactionAudio({ type: 'CREDIT', amount });
     await refreshAll();
     return res;
   };

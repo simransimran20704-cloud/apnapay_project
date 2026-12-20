@@ -1,5 +1,6 @@
 package com.payease.transaction_service.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -10,20 +11,38 @@ import java.time.LocalDateTime;
 @Table(name = "wallet")
 public class Wallet {
 
-@Id
-private String customerId;
+    @Id
+    private String customerId;
 
-private BigDecimal balance = BigDecimal.ZERO;
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal balance = BigDecimal.ZERO;
 
-private LocalDateTime updatedAt = LocalDateTime.now();
+    @Column(nullable = false)
+    private boolean frozen = false;
 
-    // Getters and Setters
-public String getCustomerId() { return customerId; }
-public void setCustomerId(String customerId) { this.customerId = customerId; }
+    @Column(precision = 18, scale = 2)
+    private BigDecimal dailyLimit;
 
-public BigDecimal getBalance() { return balance; }
-public void setBalance(BigDecimal balance) { this.balance = balance; }
+    @Column(precision = 18, scale = 2)
+    private BigDecimal monthlyBudget = new BigDecimal("15000.00");
 
-public LocalDateTime getUpdatedAt() { return updatedAt; }
-public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    private LocalDateTime updatedAt = LocalDateTime.now();
+
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public BigDecimal getBalance() { return balance; }
+    public void setBalance(BigDecimal balance) { this.balance = balance; }
+
+    public boolean isFrozen() { return frozen; }
+    public void setFrozen(boolean frozen) { this.frozen = frozen; }
+
+    public BigDecimal getDailyLimit() { return dailyLimit; }
+    public void setDailyLimit(BigDecimal dailyLimit) { this.dailyLimit = dailyLimit; }
+
+    public BigDecimal getMonthlyBudget() { return monthlyBudget; }
+    public void setMonthlyBudget(BigDecimal monthlyBudget) { this.monthlyBudget = monthlyBudget; }
+
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

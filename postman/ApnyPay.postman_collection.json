@@ -1,0 +1,73 @@
+{
+  "info": {
+    "name": "ApnyPay Microservices API (v1)",
+    "description": "Smoke and regression API collection targeting API Gateway ({{baseUrl}}). No real secrets included.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "setupToken", "value": "" },
+    { "key": "testEmail", "value": "qa.member@example.com" },
+    { "key": "testMobile", "value": "9000090001" },
+    { "key": "receiverMobile", "value": "9000090002" },
+    { "key": "testMpin", "value": "1234" },
+    { "key": "testOtp", "value": "" },
+    { "key": "lastTxnId", "value": "" },
+    { "key": "lastCardId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Security",
+      "item": [
+        { "name": "Auth Health", "request": { "method": "GET", "url": "{{baseUrl}}/auth/otp/test" } },
+        { "name": "Customer Health", "request": { "method": "GET", "url": "{{baseUrl}}/customer/test" } },
+        { "name": "Transaction Health", "request": { "method": "GET", "url": "{{baseUrl}}/transaction/test" } },
+        { "name": "Blocked Internal verify-mpin (Expect 403)", "request": { "method": "POST", "url": "{{baseUrl}}/auth/internal/verify-mpin", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"mobileNumber\":\"9000090001\",\"mpin\":\"1234\"}" } } },
+        { "name": "Blocked Internal sync-google (Expect 403)", "request": { "method": "POST", "url": "{{baseUrl}}/customer/internal/sync-google", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"a@example.com\"}" } } },
+        { "name": "Blocked Internal by-email (Expect 403)", "request": { "method": "GET", "url": "{{baseUrl}}/customer/by-email?email={{testEmail}}" } }
+      ]
+    },
+    {
+      "name": "2. Auth & Onboarding",
+      "item": [
+        { "name": "Check Account", "request": { "method": "GET", "url": "{{baseUrl}}/auth/check-account?email={{testEmail}}&mobileNumber={{testMobile}}" } },
+        { "name": "Check Mobile", "request": { "method": "GET", "url": "{{baseUrl}}/auth/check-mobile?mobileNumber={{testMobile}}" } },
+        { "name": "Google Config", "request": { "method": "GET", "url": "{{baseUrl}}/auth/google/config" } },
+        { "name": "Send Signup Email OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/otp/send", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{testEmail}}\",\"mobileNumber\":\"{{testMobile}}\",\"fullName\":\"QA Member\",\"purpose\":\"SIGNUP\"}" } } },
+        { "name": "Verify Signup Email OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/otp/verify", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{testEmail}}\",\"mobileNumber\":\"{{testMobile}}\",\"fullName\":\"QA Member\",\"otp\":\"{{testOtp}}\",\"purpose\":\"SIGNUP\"}" } } },
+        { "name": "Set MPIN", "request": { "method": "POST", "url": "{{baseUrl}}/auth/mpin/set", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{setupToken}}" }], "body": { "mode": "raw", "raw": "{\"mobileNumber\":\"{{testMobile}}\",\"email\":\"{{testEmail}}\",\"fullName\":\"QA Member\",\"mpin\":\"{{testMpin}}\",\"confirmMpin\":\"{{testMpin}}\"}" } } },
+        { "name": "Login with MPIN", "request": { "method": "POST", "url": "{{baseUrl}}/auth/login", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"mobileNumber\":\"{{testMobile}}\",\"mpin\":\"{{testMpin}}\"}" } } },
+        { "name": "Refresh Token", "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"refreshToken\":\"{{refreshToken}}\"}" } } },
+        { "name": "List Sessions", "request": { "method": "GET", "url": "{{baseUrl}}/auth/sessions", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Audit Logs", "request": { "method": "GET", "url": "{{baseUrl}}/auth/audit-logs", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Logout", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } }
+      ]
+    },
+    {
+      "name": "3. Customer Profile",
+      "item": [
+        { "name": "Register Customer", "request": { "method": "POST", "url": "{{baseUrl}}/customer/register", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"QA Member\",\"mobile\":\"{{testMobile}}\",\"email\":\"{{testEmail}}\"}" } } },
+        { "name": "Get Profile", "request": { "method": "GET", "url": "{{baseUrl}}/customer/profile", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } }
+      ]
+    },
+    {
+      "name": "4. Wallet, Transactions, Disputes & Rewards",
+      "item": [
+        { "name": "Get Balance", "request": { "method": "GET", "url": "{{baseUrl}}/transaction/balance", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Demo Top-Up", "request": { "method": "POST", "url": "{{baseUrl}}/transaction/wallet/topup", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "X-Idempotency-Key", "value": "pm-topup-{{$timestamp}}" }], "body": { "mode": "raw", "raw": "{\"amount\":500,\"source\":\"Postman Demo Bank\"}" } } },
+        { "name": "Send Money P2P", "request": { "method": "POST", "url": "{{baseUrl}}/transaction/send", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "X-Idempotency-Key", "value": "pm-send-{{$timestamp}}" }], "body": { "mode": "raw", "raw": "{\"toMobile\":\"{{receiverMobile}}\",\"amount\":100,\"remarks\":\"Postman P2P\",\"mpin\":\"{{testMpin}}\"}" } } },
+        { "name": "Transaction History", "request": { "method": "GET", "url": "{{baseUrl}}/transaction/history", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Get Limits", "request": { "method": "GET", "url": "{{baseUrl}}/transaction/limits", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Update Limits", "request": { "method": "PUT", "url": "{{baseUrl}}/transaction/limits", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{accessToken}}" }], "body": { "mode": "raw", "raw": "{\"dailyLimit\":50000,\"monthlyBudget\":25000}" } } },
+        { "name": "Create Dispute", "request": { "method": "POST", "url": "{{baseUrl}}/transaction/disputes", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{accessToken}}" }], "body": { "mode": "raw", "raw": "{\"transactionId\":\"{{lastTxnId}}\",\"category\":\"DELAYED\",\"description\":\"Test dispute\"}" } } },
+        { "name": "List Disputes", "request": { "method": "GET", "url": "{{baseUrl}}/transaction/disputes", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Spin Status", "request": { "method": "GET", "url": "{{baseUrl}}/transaction/rewards/spin/status", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Spin Daily Wheel", "request": { "method": "POST", "url": "{{baseUrl}}/transaction/rewards/spin", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "List Scratch Cards", "request": { "method": "GET", "url": "{{baseUrl}}/transaction/rewards/scratch", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } },
+        { "name": "Reveal Scratch Card", "request": { "method": "POST", "url": "{{baseUrl}}/transaction/rewards/scratch/{{lastCardId}}/reveal", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }] } }
+      ]
+    }
+  ]
+}

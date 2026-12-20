@@ -68,7 +68,7 @@ export const WalletCard = ({ onOpenSend, onOpenTopUp, onOpenQr }) => {
           <Wifi className="w-4 h-4 text-slate-400 rotate-90" />
 
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 hidden sm:inline">
-            PayEase Obsidian
+            ApnyPay Obsidian
           </span>
         </div>
 

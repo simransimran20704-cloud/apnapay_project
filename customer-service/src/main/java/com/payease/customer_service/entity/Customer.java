@@ -16,6 +16,7 @@ public class Customer {
     @Column(nullable = false, unique = true)
     private String mobile;
 
+    @Column(unique = true)
     private String email;
 
     @Enumerated(EnumType.STRING)

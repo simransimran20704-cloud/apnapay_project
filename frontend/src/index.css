@@ -1,72 +1,86 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --pe-bg: #F8F7F1;
+  --pe-surface: #FFFFFF;
+  --pe-surface-muted: #E6E8C7;
+  --pe-border: #E5E0D5;
+  --pe-text: #343126;
+  --pe-text-muted: #82796D;
+  --pe-primary: #756052;
+  --pe-secondary: #A9876D;
+  --pe-olive: #B1C77A;
+  --pe-sage: #E6E8C7;
+}
+
+html.dark {
+  --pe-bg: #1F1A16;
+  --pe-surface: #2B241E;
+  --pe-surface-muted: #382F27;
+  --pe-border: #463B32;
+  --pe-text: #F8F7F1;
+  --pe-text-muted: #C8BFB3;
+  --pe-primary: #756052;
+  --pe-secondary: #A9876D;
+  --pe-olive: #B1C77A;
+  --pe-sage: #3B4229;
+}
+
 @layer base {
   * {
     box-sizing: border-box;
   }
+
   body {
     margin: 0;
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #F8F6F0;
-    color: #3D322A;
+    background-color: var(--pe-bg);
+    color: var(--pe-text);
     overflow-x: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
-  code, pre, .font-mono {
+
+  code,
+  pre,
+  .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 }
 
-/* Custom Earthy Tone Scrollbars */
+/* Fintech Card Elevation */
+.pe-card {
+  background-color: var(--pe-surface);
+  border: 1px solid var(--pe-border);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(52, 49, 38, 0.05), 0 8px 24px -12px rgba(117, 96, 82, 0.08);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.pe-card-hover:hover {
+  box-shadow: 0 4px 12px rgba(117, 96, 82, 0.09), 0 16px 32px -12px rgba(117, 96, 82, 0.14);
+}
+
+/* Warm Earthy Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F0EAD2;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C7BA9F;
+  background: #CBBBA9;
   border-radius: 9999px;
 }
+html.dark ::-webkit-scrollbar-thumb {
+  background: #54463A;
+}
 ::-webkit-scrollbar-thumb:hover {
-  background: #A98467;
-}
-
-/* Earthy Shades Theme Variables & Utilities */
-:root {
-  --earth-cream: #F0EAD2;
-  --earth-sage: #DDE5B6;
-  --earth-moss: #ADC178;
-  --earth-clay: #A98467;
-  --earth-espresso: #6C584C;
-}
-
-.card-earth {
-  background-color: #FFFFFF;
-  border: 1px solid #E6DEC9;
-  box-shadow: 0 1px 3px 0 rgba(108, 88, 76, 0.05);
-}
-
-.badge-sage {
-  background-color: #DDE5B6;
-  color: #4A5626;
-}
-
-.badge-moss {
-  background-color: #ADC178;
-  color: #FFFFFF;
-}
-
-.badge-clay {
-  background-color: #A98467;
-  color: #FFFFFF;
-}
-
-.badge-espresso {
-  background-color: #6C584C;
-  color: #F0EAD2;
+  background: #A9876D;
 }
 
 /* Accessibility Font Scaling */
@@ -75,32 +89,238 @@ html[data-font="md"] { font-size: 16px; }
 html[data-font="lg"] { font-size: 18px; }
 html[data-font="xl"] { font-size: 20px; }
 
-/* Earthy Tones Deep Espresso Dark Mode */
-html.dark body {
-  background-color: #241D17;
-  color: #F0EAD2;
-}
+/* Dark Mode Compatibility Layer for Legacy Feature Modals */
+html.dark .bg-\[\#FAF8F4\],
 html.dark .bg-\[\#FAF8F3\] {
-  background-color: #2B221B !important;
+  background-color: #2B241E !important;
 }
-html.dark .bg-\[\#F8F6F0\] {
-  background-color: #241D17 !important;
-}
-html.dark .bg-white {
-  background-color: #332820 !important;
+html.dark .bg-\[\#F8F6F0\],
+html.dark .bg-\[\#F0EAD2\] {
+  background-color: #382F27 !important;
 }
 html.dark .border-\[\#E5DDCB\],
 html.dark .border-\[\#E5DEC9\],
 html.dark .border-\[\#E0D5BE\] {
-  border-color: #4A3A2F !important;
+  border-color: #463B32 !important;
 }
 html.dark .text-\[\#4A3B32\],
 html.dark .text-\[\#3D322A\],
+html.dark .text-\[\#3D3028\],
 html.dark .text-\[\#2B221B\] {
-  color: #F0EAD2 !important;
+  color: #F8F7F1 !important;
 }
 html.dark .text-\[\#8C7464\],
 html.dark .text-\[\#6C584C\] {
-  color: #DDE5B6 !important;
+  color: #E6E8C7 !important;
 }
 
+@keyframes fadeUpSoft {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.ap-fade-up {
+  animation: fadeUpSoft 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ap-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+@keyframes sheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  45% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes orbDrift {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(12px, -14px) scale(1.06);
+  }
+  66% {
+    transform: translate(-10px, 10px) scale(0.96);
+  }
+}
+
+@keyframes heroGlint {
+  0%, 60% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  72% {
+    opacity: 0.32;
+  }
+  92%, 100% {
+    transform: translateX(210%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.ap-orb-drift {
+  animation: orbDrift 11s ease-in-out infinite;
+}
+
+.ap-orb-drift-slow {
+  animation: orbDrift 14s ease-in-out infinite reverse;
+}
+
+/* Primary CTA Shine Button */
+.ap-shine-btn {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 10px 26px -6px rgba(131, 158, 71, 0.48);
+}
+
+.ap-shine-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.46) 50%,
+    transparent 100%
+  );
+  animation: sheenSweep 4.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.ap-shine-btn:hover:not(:disabled)::before {
+  animation: none;
+  transform: translateX(240%) skewX(-22deg);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ap-shine-btn:disabled::before {
+  display: none;
+}
+
+/* Secondary Glass Option Hover Shine */
+.ap-glass-action {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(52, 49, 38, 0.05);
+}
+
+html.dark .ap-glass-action {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.ap-glass-action::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    transparent 15%,
+    rgba(230, 232, 199, 0.48) 50%,
+    transparent 85%
+  );
+  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+html.dark .ap-glass-action::after {
+  background: linear-gradient(
+    105deg,
+    transparent 15%,
+    rgba(177, 199, 122, 0.16) 50%,
+    transparent 85%
+  );
+}
+
+.ap-glass-action:hover:not(:disabled)::after {
+  left: 140%;
+}
+
+/* Hero Showcase Gentle Specular Sweep */
+.ap-hero-glint {
+  position: relative;
+  overflow: hidden;
+}
+
+.ap-hero-glint::after {
+  content: '';
+  position: absolute;
+  top: -10%;
+  left: 0;
+  width: 36%;
+  height: 120%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 248, 228, 0.22) 50%,
+    transparent 100%
+  );
+  animation: heroGlint 7.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Frosted Auth Card Specular Rim */
+.ap-auth-glass {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(169, 135, 109, 0.12),
+    0 22px 58px -14px rgba(93, 75, 63, 0.2),
+    0 6px 20px -6px rgba(177, 199, 122, 0.16);
+}
+
+.ap-auth-glass:hover {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(177, 199, 122, 0.24),
+    0 30px 72px -12px rgba(93, 75, 63, 0.26),
+    0 10px 28px -6px rgba(158, 182, 95, 0.28);
+}
+
+html.dark .ap-auth-glass {
+  box-shadow:
+    inset 0 1px 0 rgba(230, 232, 199, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 28px 75px -12px rgba(0, 0, 0, 0.85),
+    0 0 36px -12px rgba(177, 199, 122, 0.14);
+}
+
+html.dark .ap-auth-glass:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(230, 232, 199, 0.25),
+    inset 0 -1px 0 rgba(177, 199, 122, 0.2),
+    0 34px 86px -10px rgba(0, 0, 0, 0.94),
+    0 0 46px -10px rgba(177, 199, 122, 0.24);
+}

@@ -11,4 +11,6 @@ public interface OtpRepository extends JpaRepository<Otp, Long> {
 
     Optional<Otp> findByMobileNumber(String mobileNumber);
 
+    Optional<Otp> findByEmailIgnoreCase(String email);
+
 }

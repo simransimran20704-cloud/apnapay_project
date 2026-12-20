@@ -8,17 +8,20 @@ import java.time.LocalDateTime;
 public class IdempotencyRecord {
 
     @Id
-    @Column(name = "idempotency_key", length = 100)
+    @Column(name = "idempotency_key", length = 160)
     private String idempotencyKey;
 
-    @Column(name = "customer_id", length = 50)
+    @Column(name = "customer_id", length = 120)
     private String customerId;
 
     @Column(name = "transaction_id", length = 50)
     private String transactionId;
 
     @Column(name = "status", length = 20)
-    private String status;
+    private String status; // IN_PROGRESS | COMPLETED | FAILED
+
+    @Column(name = "request_hash", length = 128)
+    private String requestHash;
 
     @Column(name = "response_body", columnDefinition = "TEXT")
     private String responseBody;
@@ -28,11 +31,12 @@ public class IdempotencyRecord {
 
     public IdempotencyRecord() {}
 
-    public IdempotencyRecord(String idempotencyKey, String customerId, String transactionId, String status, String responseBody) {
+    public IdempotencyRecord(String idempotencyKey, String customerId, String transactionId, String status, String requestHash, String responseBody) {
         this.idempotencyKey = idempotencyKey;
         this.customerId = customerId;
         this.transactionId = transactionId;
         this.status = status;
+        this.requestHash = requestHash;
         this.responseBody = responseBody;
         this.createdAt = LocalDateTime.now();
     }
@@ -48,6 +52,9 @@ public class IdempotencyRecord {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getRequestHash() { return requestHash; }
+    public void setRequestHash(String requestHash) { this.requestHash = requestHash; }
 
     public String getResponseBody() { return responseBody; }
     public void setResponseBody(String responseBody) { this.responseBody = responseBody; }

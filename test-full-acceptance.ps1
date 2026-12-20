@@ -1,137 +1,74 @@
+param(
+    [string]$BaseUrl = 'http://127.0.0.1:8080'
+)
+
+$ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'
+$BaseUrl = $BaseUrl.TrimEnd('/')
+
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " APNAPAY COMPLETE ACCEPTANCE VERIFICATION TEST SUITE " -ForegroundColor Cyan
+Write-Host " APNYPAY SMOKE & SECURITY ACCEPTANCE SUITE ($BaseUrl)" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-$results = [ordered]@{}
+$passed = 0
+$failed = 0
 
-function Run-Test($name, $scriptBlock) {
-    Write-Host -NoNewline "[TESTING] $name ... "
+function Invoke-Smoke([string]$Name, [string]$Method, [string]$Path, [int]$ExpectedStatus, [string]$Body = $null, [hashtable]$Headers = @{}) {
+    $url = "$BaseUrl$Path"
+    $actual = 0
+    $raw = ''
     try {
-        $res = & $scriptBlock
-        if ($res.pass -eq $true) {
-            Write-Host "PASSED" -ForegroundColor Green
-            $results[$name] = @{ status = "PASS"; detail = $res.detail }
-        } else {
-            Write-Host "FAILED ($($res.detail))" -ForegroundColor Red
-            $results[$name] = @{ status = "FAIL"; detail = $res.detail }
+        $req = [System.Net.HttpWebRequest]::Create($url)
+        $req.Method = $Method
+        $req.Timeout = 8000
+        foreach ($k in $Headers.Keys) {
+            if ($k -ieq 'Content-Type') { $req.ContentType = $Headers[$k] }
+            else { $req.Headers.Add($k, [string]$Headers[$k]) }
         }
-    } catch {
-        Write-Host "ERROR ($($_.Exception.Message))" -ForegroundColor Red
-        $results[$name] = @{ status = "ERROR"; detail = $_.Exception.Message }
+        if (-not [string]::IsNullOrEmpty($Body) -and $Method -notin @('GET','HEAD','OPTIONS','DELETE')) {
+            if (-not $req.ContentType) { $req.ContentType = 'application/json' }
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
+            $req.ContentLength = $bytes.Length
+            $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
+        }
+        $resp = [System.Net.HttpWebResponse]$req.GetResponse()
+        $actual = [int]$resp.StatusCode
+        $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
+        $raw = $sr.ReadToEnd(); $sr.Close(); $resp.Close()
+    } catch [System.Net.WebException] {
+        if ($_.Exception.Response) {
+            $actual = [int]([System.Net.HttpWebResponse]$_.Exception.Response).StatusCode
+            $sr = New-Object IO.StreamReader($_.Exception.Response.GetResponseStream(), [System.Text.Encoding]::UTF8)
+            $raw = $sr.ReadToEnd(); $sr.Close(); $_.Exception.Response.Close()
+        } else {
+            $raw = $_.Exception.Message
+        }
+    }
+    if ($actual -eq $ExpectedStatus) {
+        Write-Host "[PASS] $Name ($Method $Path -> $actual)" -ForegroundColor Green
+        $script:passed++
+    } else {
+        Write-Host "[FAIL] $Name ($Method $Path -> expected $ExpectedStatus, got $actual) $raw" -ForegroundColor Red
+        $script:failed++
     }
 }
 
-# --- SECTION C: BACKEND & MICROSERVICES CONNECTIVITY ---
-Run-Test "Gateway :8080 Forwarding" {
-    $r = Invoke-RestMethod -Uri "http://localhost:8080/auth/otp/send" -Method Post -Headers @{"Content-Type"="application/json"} -Body '{"mobileNumber": "9876543210"}'
-    if ($r.status -eq "SUCCESS") { return @{ pass = $true; detail = "Routed to auth-service: OTP $($r.data.otp)" } }
-    return @{ pass = $false; detail = "No success response" }
-}
+# Non-destructive gateway, security, and validation smoke checks (no real user data altered)
+Invoke-Smoke 'Auth Health'              'GET'  '/auth/otp/test' 200
+Invoke-Smoke 'Customer Health'          'GET'  '/customer/test' 200
+Invoke-Smoke 'Transaction Health'       'GET'  '/transaction/test' 200
+Invoke-Smoke 'Google Config'            'GET'  '/auth/google/config' 200
+Invoke-Smoke 'Internal verify-mpin'     'POST' '/auth/internal/verify-mpin' 403 '{"mobileNumber":"9000090001","mpin":"1234"}'
+Invoke-Smoke 'Internal user-status'     'GET'  '/auth/internal/user-status?mobileNumber=9000090001' 403
+Invoke-Smoke 'Internal session-valid'   'GET'  '/auth/internal/session-valid?mobileNumber=9000090001' 403
+Invoke-Smoke 'Internal by-email'        'GET'  '/customer/by-email?email=qa@example.com' 403
+Invoke-Smoke 'Internal sync-google'     'POST' '/customer/internal/sync-google' 403 '{"email":"qa@example.com"}'
+Invoke-Smoke 'Balance requires JWT'     'GET'  '/transaction/balance' 401 $null @{ 'X-Customer-Id' = '9876543210' }
+Invoke-Smoke 'Profile requires JWT'     'GET'  '/customer/profile' 401 $null @{ 'X-Customer-Id' = '9876543210' }
+Invoke-Smoke 'Unregistered OTP LOGIN'   'POST' '/auth/otp/send' 404 '{"email":"nonexistent-smoke@example.invalid","purpose":"LOGIN"}'
+Invoke-Smoke 'Invalid mobile check'     'GET'  '/auth/check-mobile?mobileNumber=123' 400
+Invoke-Smoke 'Unregistered MPIN login'  'POST' '/auth/login' 401 '{"mobileNumber":"9000099999","mpin":"0000"}'
 
-Run-Test "Auth Service :8081 Direct" {
-    $r = Invoke-RestMethod -Uri "http://localhost:8081/auth/otp/test" -Method Get
-    if ($r.status -eq "SUCCESS") { return @{ pass = $true; detail = $r.message } }
-    return @{ pass = $false; detail = "Failed" }
-}
-
-Run-Test "Customer Service :8082 Direct" {
-    $r = Invoke-RestMethod -Uri "http://localhost:8082/customer/profile" -Headers @{"X-Customer-Id"="9876543210"} -Method Get
-    if ($r.status -eq "SUCCESS" -and $r.data.mobile -eq "9876543210") {
-        return @{ pass = $true; detail = "Customer: $($r.data.name) ($($r.data.customerId)) Status: $($r.data.status)" }
-    }
-    return @{ pass = $false; detail = "Customer not returned" }
-}
-
-Run-Test "Transaction Service :8083 Direct" {
-    $r = Invoke-RestMethod -Uri "http://localhost:8083/transaction/balance" -Headers @{"X-Customer-Id"="9876543210"} -Method Get
-    if ($r.status -eq "SUCCESS") {
-        return @{ pass = $true; detail = "Balance: INR $($r.data.balance)" }
-    }
-    return @{ pass = $false; detail = "Transaction service balance fetch failed" }
-}
-
-# --- SECTION B: AUTHENTICATION & SECURITY ---
-Run-Test "BCrypt MPIN Login Valid" {
-    $body = @{ mobileNumber = "9876543210"; mpin = "1234" } | ConvertTo-Json
-    $r = Invoke-RestMethod -Uri "http://localhost:8081/auth/login" -Method Post -Headers @{"Content-Type"="application/json"} -Body $body
-    if ($r.status -eq "SUCCESS" -and $r.data.token -ne $null) {
-        return @{ pass = $true; detail = "JWT Token issued: $($r.data.token.Substring(0, 30))... (Expires in $($r.data.expiresIn)s)" }
-    }
-    return @{ pass = $false; detail = "Login token missing" }
-}
-
-Run-Test "Invalid MPIN Handling" {
-    $body = @{ mobileNumber = "9876543210"; mpin = "9999" } | ConvertTo-Json
-    $r = Invoke-RestMethod -Uri "http://localhost:8081/auth/login" -Method Post -Headers @{"Content-Type"="application/json"} -Body $body
-    if ($r.status -eq "ERROR" -and $r.message -like "*Invalid MPIN*") {
-        return @{ pass = $true; detail = "Correctly rejected wrong MPIN: $($r.message)" }
-    }
-    return @{ pass = $false; detail = "Did not reject wrong MPIN properly" }
-}
-
-Run-Test "Unregistered User Handling" {
-    $body = @{ mobileNumber = "9999900000"; mpin = "1234" } | ConvertTo-Json
-    $r = Invoke-RestMethod -Uri "http://localhost:8081/auth/login" -Method Post -Headers @{"Content-Type"="application/json"} -Body $body
-    if ($r.status -eq "ERROR") {
-        return @{ pass = $true; detail = "Rejected unregistered mobile: $($r.message)" }
-    }
-    return @{ pass = $false; detail = "Allowed unregistered mobile" }
-}
-
-# --- SECTION D: PAYMENTS & TRANSACTION LEDGER ---
-Run-Test "Top-Up Balance Update" {
-    $initBal = (Invoke-RestMethod -Uri "http://localhost:8083/transaction/balance" -Headers @{"X-Customer-Id"="9876543210"}).data.balance
-    $body = @{ amount = 100; source = "Acceptance Test Bank" } | ConvertTo-Json
-    $top = Invoke-RestMethod -Uri "http://localhost:8083/transaction/wallet/topup" -Headers @{"X-Customer-Id"="9876543210"; "Content-Type"="application/json"} -Method Post -Body $body
-    $newBal = (Invoke-RestMethod -Uri "http://localhost:8083/transaction/balance" -Headers @{"X-Customer-Id"="9876543210"}).data.balance
-    if ($newBal -eq ($initBal + 100)) {
-        return @{ pass = $true; detail = "Initial: $initBal -> Top-up 100 -> New: $newBal (Txn: $($top.data.transactionId))" }
-    }
-    return @{ pass = $false; detail = "Balance mismatch: Expected $($initBal + 100), got $newBal" }
-}
-
-Run-Test "Send Money Transfer (Debit Sender)" {
-    $initBal = (Invoke-RestMethod -Uri "http://localhost:8083/transaction/balance" -Headers @{"X-Customer-Id"="9876543210"}).data.balance
-    $body = @{ toMobile = "9123456780"; amount = 50; remarks = "Acceptance Test Send" } | ConvertTo-Json
-    $send = Invoke-RestMethod -Uri "http://localhost:8083/transaction/send" -Headers @{"X-Customer-Id"="9876543210"; "Content-Type"="application/json"} -Method Post -Body $body
-    $newBal = (Invoke-RestMethod -Uri "http://localhost:8083/transaction/balance" -Headers @{"X-Customer-Id"="9876543210"}).data.balance
-    if ($send.status -eq "SUCCESS" -and $newBal -eq ($initBal - 50)) {
-        return @{ pass = $true; detail = "Sent ₹50. Bal: $initBal -> $newBal (Txn: $($send.data.transactionId))" }
-    }
-    return @{ pass = $false; detail = "Debit failed or mismatch" }
-}
-
-Run-Test "Insufficient Funds Rejection (Negative Balance Prevention)" {
-    $body = @{ toMobile = "9123456780"; amount = 99999999; remarks = "Excessive amount" } | ConvertTo-Json
-    try {
-        $res = Invoke-RestMethod -Uri "http://localhost:8083/transaction/send" -Headers @{"X-Customer-Id"="9876543210"; "Content-Type"="application/json"} -Method Post -Body $body
-        return @{ pass = $false; detail = "Did not reject excessive payment!" }
-    } catch {
-        return @{ pass = $true; detail = "Correctly rejected: 400 Bad Request (Insufficient funds)" }
-    }
-}
-
-Run-Test "Transaction History Ledger Match" {
-    $hist = Invoke-RestMethod -Uri "http://localhost:8083/transaction/history" -Headers @{"X-Customer-Id"="9876543210"} -Method Get
-    $count = $hist.data.transactions.Count
-    if ($count -gt 0 -and $hist.status -eq "SUCCESS") {
-        $latest = $hist.data.transactions[0]
-        return @{ pass = $true; detail = "Total Ledger Records: $count. Latest: $($latest.transactionId) ($($latest.type) ₹$($latest.amount) - $($latest.status))" }
-    }
-    return @{ pass = $false; detail = "No history records returned" }
-}
-
-# --- SECTION A & F: FRONTEND INTEGRATION & BUILD ---
-Run-Test "Frontend Dev Server HTTP 200" {
-    $r = Invoke-WebRequest -Uri "http://localhost:5173" -UseBasicParsing
-    if ($r.StatusCode -eq 200 -and $r.Content -like "*ApnaPay*") {
-        return @{ pass = $true; detail = "Serving ApnaPay application index.html" }
-    }
-    return @{ pass = $false; detail = "Did not return HTTP 200 or title missing" }
-}
-
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "SUMMARY OF ACCEPTANCE TESTS:" -ForegroundColor Cyan
-$results.GetEnumerator() | ForEach-Object {
-    Write-Host "$($_.Key): $($_.Value.status) -> $($_.Value.detail)"
-}
+Write-Host ""
+Write-Host "SUMMARY: TOTAL=$($passed + $failed) | PASSED=$passed | FAILED=$failed" -ForegroundColor $(if ($failed -eq 0) { 'Green' } else { 'Red' })
+if ($failed -gt 0) { exit 1 }
