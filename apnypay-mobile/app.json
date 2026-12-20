@@ -32,6 +32,12 @@
     "plugins": [
       "expo-secure-store",
       "expo-web-browser"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "76a9f285-d177-4a89-ae7f-1c9fb5aca6d4"
+      }
+    },
+    "owner": "simran01"
   }
 }
