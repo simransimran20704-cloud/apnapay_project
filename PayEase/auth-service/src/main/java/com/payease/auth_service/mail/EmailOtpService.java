@@ -12,24 +12,45 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 /**
- * Email OTP delivery service using Spring Boot JavaMailSender + SMTP.
- * All credentials come strictly from environment variables (MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM).
+ * Email OTP delivery service supporting:
+ * - Resend HTTPS API (MAIL_PROVIDER=resend, recommended for cloud hosts that block outbound SMTP port 587)
+ * - Spring Boot JavaMailSender + SMTP (MAIL_PROVIDER=smtp)
+ * - Local development mock logger (MAIL_PROVIDER=mock; strictly blocked when APP_ENV=production/prod)
+ * All credentials come strictly from environment variables (RESEND_API_KEY / MAIL_PASSWORD / MAIL_FROM).
  */
 @Service
 public class EmailOtpService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailOtpService.class);
+    private static final String DEFAULT_RESEND_API_URL = "https://api.resend.com/emails";
+    private static final Duration RESEND_CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration RESEND_REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(RESEND_CONNECT_TIMEOUT)
+            .build();
 
     @Value("${app.environment:local}")
     private String appEnvironment;
 
     @Value("${mail.provider:mock}")
     private String mailProvider;
+
+    @Value("${resend.api.key:}")
+    private String resendApiKey;
+
+    @Value("${resend.api.url:" + DEFAULT_RESEND_API_URL + "}")
+    private String resendApiUrl;
 
     @Value("${spring.mail.host:}")
     private String mailHost;
@@ -49,6 +70,8 @@ public class EmailOtpService {
 
     @PostConstruct
     void initSmtpConfig() {
+        resendApiKey = cleanQuoted(resendApiKey);
+        resendApiUrl = cleanQuoted(resendApiUrl);
         mailHost = cleanQuoted(mailHost);
         mailUsername = cleanQuoted(mailUsername);
         mailFrom = cleanQuoted(mailFrom);
@@ -64,12 +87,19 @@ public class EmailOtpService {
             }
         }
 
-        int pwdLen = mailPassword == null ? 0 : mailPassword.length();
-        log.info("EmailOtpService initialized | mode={} | host={} | username={} | passwordLength={}",
-                getProviderMode(),
-                isBlank(mailHost) ? "<unset>" : mailHost,
-                isBlank(mailUsername) ? "<unset>" : mailUsername,
-                pwdLen);
+        String mode = getProviderMode();
+        if ("RESEND".equals(mode)) {
+            log.info("EmailOtpService initialized | mode=RESEND | from={} | resendApiKeyConfigured={}",
+                    isBlank(mailFrom) ? "<unset>" : mailFrom,
+                    !isBlank(resendApiKey));
+        } else {
+            int pwdLen = mailPassword == null ? 0 : mailPassword.length();
+            log.info("EmailOtpService initialized | mode={} | host={} | username={} | passwordLength={}",
+                    mode,
+                    isBlank(mailHost) ? "<unset>" : mailHost,
+                    isBlank(mailUsername) ? "<unset>" : mailUsername,
+                    pwdLen);
+        }
     }
 
     private static String cleanQuoted(String value) {
@@ -92,6 +122,10 @@ public class EmailOtpService {
         return cleaned;
     }
 
+    public boolean isResendConfigured() {
+        return !isBlank(cleanQuoted(resendApiKey)) && !isBlank(cleanQuoted(mailFrom));
+    }
+
     public boolean isSmtpConfigured() {
         return !isBlank(mailHost)
                 && !isBlank(mailUsername)
@@ -104,26 +138,34 @@ public class EmailOtpService {
     }
 
     public String getProviderMode() {
-        String provider = mailProvider == null ? "smtp" : mailProvider.trim().toLowerCase();
+        String provider = mailProvider == null ? "" : mailProvider.trim().toLowerCase();
         if ("mock".equals(provider) && !isProductionEnvironment()) {
             return "MOCK_DEV";
         }
-        if ("smtp".equals(provider) || isSmtpConfigured() || isProductionEnvironment()) {
+        if ("resend".equals(provider)) {
+            return "RESEND";
+        }
+        if ("smtp".equals(provider)) {
+            return "SMTP";
+        }
+        if (isResendConfigured()) {
+            return "RESEND";
+        }
+        if (isSmtpConfigured() || isProductionEnvironment()) {
             return "SMTP";
         }
         return "MOCK_DEV";
     }
 
     public void sendOtpEmail(String recipientEmail, String recipientName, String otp, int expiryMinutes) {
-        String provider = mailProvider == null ? "smtp" : mailProvider.trim().toLowerCase();
+        String provider = mailProvider == null ? "" : mailProvider.trim().toLowerCase();
         boolean isProd = isProductionEnvironment();
         boolean explicitMock = "mock".equals(provider);
-        boolean useSmtp = isProd || (!explicitMock && ("smtp".equals(provider) || isSmtpConfigured()));
 
-        if (!useSmtp) {
+        if (explicitMock) {
             if (isProd) {
                 throw new EmailDeliveryException(
-                    "Email SMTP service is not configured for production. Set MAIL_USERNAME and MAIL_PASSWORD environment variables.",
+                    "MAIL_PROVIDER=mock is disabled in production. Set MAIL_PROVIDER=resend (with RESEND_API_KEY and MAIL_FROM) or MAIL_PROVIDER=smtp.",
                     true
                 );
             }
@@ -133,16 +175,118 @@ public class EmailOtpService {
             return;
         }
 
-        if (isProd && explicitMock) {
+        if ("resend".equals(provider)) {
+            sendViaResend(recipientEmail, recipientName, otp, expiryMinutes, isProd);
+            return;
+        }
+
+        if ("smtp".equals(provider)) {
+            sendViaSmtp(recipientEmail, recipientName, otp, expiryMinutes);
+            return;
+        }
+
+        if (isResendConfigured()) {
+            sendViaResend(recipientEmail, recipientName, otp, expiryMinutes, isProd);
+            return;
+        }
+
+        if (isSmtpConfigured() || isProd) {
+            sendViaSmtp(recipientEmail, recipientName, otp, expiryMinutes);
+            return;
+        }
+
+        // Local development mock logger ONLY (never returned in API JSON or sent to frontend)
+        log.info("[MOCK EMAIL - LOCAL DEV ONLY] To: {} | Subject: Your ApnyPay Verification OTP | OTP: {} | Expires in {} minute(s)",
+                recipientEmail, otp, expiryMinutes);
+    }
+
+    private void sendViaResend(String recipientEmail, String recipientName, String otp, int expiryMinutes, boolean isProd) {
+        String apiKey = cleanQuoted(resendApiKey);
+        String fromAddress = cleanQuoted(mailFrom);
+        String rawApiUrl = cleanQuoted(resendApiUrl);
+        String endpoint = isBlank(rawApiUrl) ? DEFAULT_RESEND_API_URL : rawApiUrl;
+
+        if (isBlank(apiKey)) {
             throw new EmailDeliveryException(
-                "MAIL_PROVIDER=mock is disabled in production. Set MAIL_PROVIDER=smtp with valid MAIL_USERNAME and MAIL_PASSWORD.",
+                "RESEND_API_KEY is missing. Configure RESEND_API_KEY in backend environment variables.",
+                true
+            );
+        }
+        if (isBlank(fromAddress)) {
+            throw new EmailDeliveryException(
+                "MAIL_FROM is missing. Set MAIL_FROM to a verified sender address in Resend.",
                 true
             );
         }
 
+        URI targetUri;
+        try {
+            targetUri = URI.create(endpoint);
+        } catch (IllegalArgumentException ex) {
+            throw new EmailDeliveryException("RESEND_API_URL is invalid.", true, ex);
+        }
+
+        String scheme = targetUri.getScheme() == null ? "" : targetUri.getScheme().toLowerCase();
+        String host = targetUri.getHost() == null ? "" : targetUri.getHost().toLowerCase();
+        boolean isLocalLoopback = "localhost".equals(host) || "127.0.0.1".equals(host);
+        if (!"https".equals(scheme) && !(!isProd && "http".equals(scheme) && isLocalLoopback)) {
+            throw new EmailDeliveryException(
+                "RESEND_API_URL must use HTTPS in production.",
+                true
+            );
+        }
+
+        String subject = "ApnyPay — Your One-Time Verification Code (OTP)";
+        String html = buildPayEaseOtpHtmlTemplate(recipientName, otp, expiryMinutes);
+        String payload = "{\"from\":\"" + escapeJson(fromAddress)
+                + "\",\"to\":[\"" + escapeJson(recipientEmail)
+                + "\"],\"subject\":\"" + escapeJson(subject)
+                + "\",\"html\":\"" + escapeJson(html) + "\"}";
+
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(targetUri)
+                    .timeout(RESEND_REQUEST_TIMEOUT)
+                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "ApnyPay-AuthService/1.0")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            int status = response.statusCode();
+            if (status >= 200 && status < 300) {
+                log.info("ApnyPay OTP email dispatched via Resend HTTPS API to {}", recipientEmail);
+                return;
+            }
+
+            String safeReason = sanitizeErrorSnippet(response.body(), apiKey, otp);
+            log.error("Resend API email delivery failed | status={} | reason={}", status, safeReason);
+            boolean configError = (status == 401 || status == 403 || status == 422);
+            throw new EmailDeliveryException(
+                configError
+                    ? "Resend rejected the request (HTTP " + status + "). Verify RESEND_API_KEY and verified MAIL_FROM sender."
+                    : "Unable to send OTP email via Resend. Please try again.",
+                configError
+            );
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.error("Resend API email request interrupted for {}", recipientEmail);
+            throw new EmailDeliveryException("Unable to send OTP email via Resend. Please try again.", false, ex);
+        } catch (EmailDeliveryException ex) {
+            throw ex;
+        } catch (IOException | RuntimeException ex) {
+            String safeMessage = sanitizeErrorSnippet(ex.getMessage(), apiKey, otp);
+            log.error("Resend API email delivery error for {}: {}", recipientEmail, safeMessage);
+            throw new EmailDeliveryException("Unable to send OTP email via Resend. Please try again.", false, ex);
+        }
+    }
+
+    private void sendViaSmtp(String recipientEmail, String recipientName, String otp, int expiryMinutes) {
         if (!isSmtpConfigured()) {
             throw new EmailDeliveryException(
-                "Gmail SMTP credentials are missing. Set MAIL_USERNAME and MAIL_PASSWORD environment variables before sending OTP emails.",
+                "Email credentials are missing. Set MAIL_PROVIDER=resend with RESEND_API_KEY and MAIL_FROM, or configure SMTP MAIL_USERNAME and MAIL_PASSWORD.",
                 true
             );
         }
@@ -241,5 +385,42 @@ public class EmailOtpService {
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;");
+    }
+
+    private String escapeJson(String input) {
+        if (input == null) return "";
+        StringBuilder sb = new StringBuilder(input.length() + 16);
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\b' -> sb.append("\\b");
+                case '\f' -> sb.append("\\f");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private String sanitizeErrorSnippet(String raw, String apiKey, String otp) {
+        if (isBlank(raw)) return "<empty>";
+        String cleaned = raw.replace('\r', ' ').replace('\n', ' ').trim();
+        if (!isBlank(apiKey)) {
+            cleaned = cleaned.replace(apiKey, "[REDACTED]");
+        }
+        if (!isBlank(otp)) {
+            cleaned = cleaned.replace(otp, "[OTP]");
+        }
+        return cleaned.length() > 200 ? cleaned.substring(0, 200) + "..." : cleaned;
     }
 }

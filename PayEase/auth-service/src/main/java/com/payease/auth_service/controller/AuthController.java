@@ -97,7 +97,7 @@ public class AuthController {
         } catch (EmailDeliveryException ex) {
             log.error("Email OTP delivery error: {}", ex.getMessage());
             String userMessage = ex.isConfigurationError()
-                    ? "Email SMTP service is not configured. " + ex.getMessage()
+                    ? "Email service is not configured. " + ex.getMessage()
                     : "Unable to send OTP email. Please try again.";
             return errorResponse(HttpStatus.SERVICE_UNAVAILABLE, userMessage);
         } catch (SmsDeliveryException ex) {

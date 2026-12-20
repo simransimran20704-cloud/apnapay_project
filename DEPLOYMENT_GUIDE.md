@@ -57,14 +57,23 @@ Generate two fresh random values locally (do **not** reuse dev values, do **not*
 
 ---
 
-## Step 4 — Configure Email OTP Provider (Real Inbox Delivery)
+## Step 4 — Configure Email OTP Provider (Resend HTTPS API Recommended)
 
-> **SMTP Hosting Warning:** Verify that your Railway plan permits outbound TCP on port `587` (some free/trial plans block outbound SMTP ports `25`/`465`/`587`). If Gmail SMTP is blocked or throttled, use a transactional SMTP provider (Brevo, Mailgun, Amazon SES, or Resend SMTP).
+> **Why Resend HTTPS API?** Many cloud hosts (including Railway Free/Trial/Hobby plans) block outbound SMTP ports `25`/`465`/`587`. Resend uses **HTTPS port `443`**, which works reliably across Railway plans.
 
-For Gmail SMTP:
-1. Use a dedicated Gmail account with **2-Step Verification** enabled.
-2. Create a **16-character App Password** (Google Account → Security → App passwords).
-3. Set `APP_ENV=production`, `MAIL_PROVIDER=smtp`, `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` **only in Railway's `auth-service` Variables dashboard**.
+### Option A — Resend HTTPS API (Recommended)
+1. Create a free account at [resend.com](https://resend.com).
+2. **Verify your own sending domain** under **Domains** (add the DNS SPF & DKIM records shown in Resend).  
+   *(Important: Resend's default test sender `onboarding@resend.dev` only delivers to your own Resend account email — a verified domain is required so all 4 team members receive real OTPs in their own inboxes.)*
+3. Under **API Keys**, create a new API key (**Sending access** permission). Copy it directly into Railway's `auth-service` Variables dashboard — **never** paste it into GitHub, ZIP files, chat, frontend, or APK.
+4. Set these variables in Railway `auth-service`:
+   - `APP_ENV=production`
+   - `MAIL_PROVIDER=resend`
+   - `RESEND_API_KEY=<paste-in-railway-dashboard-only>`
+   - `MAIL_FROM=ApnyPay <noreply@yourdomain.com>` *(must match your verified Resend domain)*
+
+### Option B — SMTP Fallback (Optional)
+If your Railway plan allows outbound port `587`, you can instead set `APP_ENV=production`, `MAIL_PROVIDER=smtp`, `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME`, `MAIL_PASSWORD` (16-character App Password), and `MAIL_FROM` in Railway's `auth-service` Variables dashboard.
 
 ---
 
@@ -83,7 +92,7 @@ Create **4 services** from the same GitHub repository inside the **same Railway 
 
 1. **`auth-service`** (`PORT=8081`):
    - `APP_ENV=production`
-   - `MAIL_PROVIDER=smtp`, `MAIL_HOST`, `MAIL_PORT=587`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`
+   - **Email (Resend HTTPS API — recommended):** `MAIL_PROVIDER=resend`, `RESEND_API_KEY=<resend-key>`, `MAIL_FROM=ApnyPay <noreply@yourdomain.com>` *(leave `MAIL_HOST`/`MAIL_USERNAME`/`MAIL_PASSWORD` unset when using Resend)*
    - `DB_URL=jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/auth_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` *(enable SSL flags if required by your MySQL instance)*
    - `DB_USERNAME=${{MySQL.MYSQLUSER}}`
    - `DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}`
