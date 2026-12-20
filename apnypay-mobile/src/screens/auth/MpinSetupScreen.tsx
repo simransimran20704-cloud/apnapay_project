@@ -89,8 +89,11 @@ export const MpinSetupScreen: React.FC<Props> = ({ navigation, route }) => {
             mobile: cleanMobile,
             email: cleanEmail,
           });
-        } catch {
-          // Safe to ignore if profile already exists
+        } catch (regErr) {
+          const status = (regErr as { response?: { status?: number } })?.response?.status;
+          if (status !== 409) {
+            throw regErr;
+          }
         }
       }
 

@@ -25,7 +25,7 @@ const apiBaseUrl = resolveDefaultGatewayUrl();
 export const ENV = {
   API_BASE_URL: apiBaseUrl,
   IS_API_CONFIGURED: Boolean(apiBaseUrl),
-  REQUEST_TIMEOUT_MS: 12000,
+  REQUEST_TIMEOUT_MS: 20000,
   GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '',
   GOOGLE_ANDROID_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() || '',
   GOOGLE_IOS_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || '',
