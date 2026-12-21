@@ -23,6 +23,7 @@ import { useNotifications } from '../../../context/NotificationContext';
 import { authApi } from '../../../api/auth';
 import { computeTransactionStats } from '../utils/payeaseHelpers';
 import { playPaymentSuccessSound } from '../../../utils/audio';
+import { validateMobile } from '../../../utils/validation';
 
 /* ---------------- 1. REQUEST MONEY PAGE ---------------- */
 export const RequestMoneyPage = () => {
@@ -272,19 +273,87 @@ export const RechargeBillsPage = ({ onSuccessReceipt }) => {
   const [error, setError] = useState('');
 
   const categories = [
-    { id: 'MOBILE', label: 'Mobile', icon: Smartphone, defaultBiller: 'Jio Prepaid' },
-    { id: 'ELECTRICITY', label: 'Electricity', icon: Zap, defaultBiller: 'Tata Power' },
-    { id: 'DTH', label: 'DTH', icon: Tv, defaultBiller: 'Tata Play' },
-    { id: 'FASTAG', label: 'FASTag', icon: Car, defaultBiller: 'NHAI FASTag' },
-    { id: 'GAS', label: 'Piped Gas', icon: Flame, defaultBiller: 'Mahanagar Gas' },
-    { id: 'WATER', label: 'Water', icon: Droplet, defaultBiller: 'Municipal Water' },
+    {
+      id: 'MOBILE',
+      label: 'Mobile',
+      icon: Smartphone,
+      defaultBiller: 'Jio Prepaid',
+      fieldLabel: 'Mobile Number',
+      placeholder: '10-digit mobile number',
+      minDigits: 10,
+      maxDigits: 10,
+    },
+    {
+      id: 'ELECTRICITY',
+      label: 'Electricity',
+      icon: Zap,
+      defaultBiller: 'Tata Power',
+      fieldLabel: 'Consumer / CA Number',
+      placeholder: '6-16 digit consumer number',
+      minDigits: 6,
+      maxDigits: 16,
+    },
+    {
+      id: 'DTH',
+      label: 'DTH',
+      icon: Tv,
+      defaultBiller: 'Tata Play',
+      fieldLabel: 'Subscriber ID',
+      placeholder: '8-12 digit subscriber ID',
+      minDigits: 8,
+      maxDigits: 12,
+    },
+    {
+      id: 'FASTAG',
+      label: 'FASTag',
+      icon: Car,
+      defaultBiller: 'NHAI FASTag',
+      fieldLabel: 'FASTag / Consumer ID',
+      placeholder: '8-16 digit tag ID',
+      minDigits: 8,
+      maxDigits: 16,
+    },
+    {
+      id: 'GAS',
+      label: 'Piped Gas',
+      icon: Flame,
+      defaultBiller: 'Mahanagar Gas',
+      fieldLabel: 'BP / Consumer Number',
+      placeholder: '6-14 digit consumer number',
+      minDigits: 6,
+      maxDigits: 14,
+    },
+    {
+      id: 'WATER',
+      label: 'Water',
+      icon: Droplet,
+      defaultBiller: 'Municipal Water',
+      fieldLabel: 'KNO / Consumer Number',
+      placeholder: '6-14 digit consumer number',
+      minDigits: 6,
+      maxDigits: 14,
+    },
   ];
+
+  const activeCategory = categories.find((c) => c.id === category) || categories[0];
 
   const handlePayBill = async (e) => {
     e.preventDefault();
     setError('');
-    if (!consumerId.trim()) {
-      setError('Enter subscriber / consumer number.');
+    const cleanedConsumerId = consumerId.replace(/\D/g, '');
+    if (category === 'MOBILE') {
+      const mobileErr = validateMobile(cleanedConsumerId);
+      if (mobileErr) {
+        setError(mobileErr);
+        return;
+      }
+    } else if (
+      cleanedConsumerId.length < activeCategory.minDigits ||
+      cleanedConsumerId.length > activeCategory.maxDigits
+    ) {
+      setError(
+        `${activeCategory.fieldLabel} must be ${activeCategory.minDigits}-${activeCategory.maxDigits} numeric digits.`
+      );
       return;
     }
     const num = parseFloat(amount);
@@ -364,6 +433,8 @@ export const RechargeBillsPage = ({ onSuccessReceipt }) => {
                 onClick={() => {
                   setCategory(c.id);
                   setBiller(c.defaultBiller);
+                  setConsumerId('');
+                  setError('');
                 }}
                 className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition cursor-pointer ${
                   active
@@ -402,16 +473,30 @@ export const RechargeBillsPage = ({ onSuccessReceipt }) => {
 
             <div>
               <label className="block text-xs font-semibold text-[#343126] dark:text-[#F8F7F1] mb-1">
-                Consumer / Subscriber Number
+                {activeCategory.fieldLabel}
               </label>
               <input
-                type="text"
+                type="tel"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={activeCategory.maxDigits}
                 value={consumerId}
-                onChange={(e) => setConsumerId(e.target.value)}
-                placeholder="Mobile or Consumer ID"
+                onChange={(e) => {
+                  const digitsOnly = e.target.value
+                    .replace(/\D/g, '')
+                    .slice(0, activeCategory.maxDigits);
+                  setConsumerId(digitsOnly);
+                  if (error) setError('');
+                }}
+                placeholder={activeCategory.placeholder}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E0D5] dark:border-[#463B32] bg-[#FFFFFF] dark:bg-[#382F27] font-mono text-xs text-[#343126] dark:text-[#F8F7F1]"
                 required
               />
+              <p className="mt-1 text-[10px] text-[#82796D] dark:text-[#C8BFB3]">
+                {activeCategory.minDigits === activeCategory.maxDigits
+                  ? `Digits only • ${consumerId.length}/${activeCategory.maxDigits}`
+                  : `Digits only (${activeCategory.minDigits}-${activeCategory.maxDigits}) • ${consumerId.length}/${activeCategory.maxDigits}`}
+              </p>
             </div>
           </div>
 
